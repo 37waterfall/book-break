@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>豆包拆书库 · BookBreak</title>
+  <meta name="description" content="豆包拆书库（BookBreak）——纯静态、零构建的个人拆书笔记库，专注沉浸式阅读与高频复盘。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23B45309'/%3E%3Cpath d='M18 18h12c5 0 8 3 8 8v22c-2.5-2-5.5-3-9-3H18V18zm28 0H34c-5 0-8 3-8 8v22c2.5-2 5.5-3 9-3h11V18z' fill='none' stroke='%23FFFDF9' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <!-- 防闪烁深色模式初始化脚本：必须在样式渲染前同步执行 -->
+  <script>
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem('bookbreak_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      } catch (err) {
+        // 忽略受限环境下的 localStorage 读取异常
+      }
+    })();
+  </script>
+
+  <!-- Tailwind CSS Play CDN（零构建） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      window.tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              paper: {
+                bg: '#FAF7F2',
+                card: '#FFFDF9',
+                soft: '#F3EDE3',
+                border: '#E7DDD0',
+                hover: '#D7C7B2'
+              },
+              charcoal: {
+                bg: '#181715',
+                card: '#22201D',
+                soft: '#2B2824',
+                border: '#34302B',
+                hover: '#4B443B'
+              },
+              ink: {
+                primary: '#24201C',
+                secondary: '#5D544A',
+                muted: '#857A6D',
+                darkPrimary: '#EDE8E0',
+                darkSecondary: '#BCB3A7',
+                darkMuted: '#8F867A'
+              },
+              amberInk: {
+                DEFAULT: '#B45309',
+                hover: '#92400E',
+                light: '#FEF3C7',
+                dark: '#F59E0B'
+              }
+            },
+            fontFamily: {
+              serif: ['"Noto Serif SC"', '"Source Han Serif SC"', '"Songti SC"', '"STSong"', 'Georgia', 'serif'],
+              sans: ['-apple-system', 'BlinkMacSystemFont', '"PingFang SC"', '"Hiragino Sans GB"', '"Microsoft YaHei"', '"Segoe UI"', 'sans-serif'],
+              mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    html.dark {
+      color-scheme: dark;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    /* 隐藏标签栏横向滚动条 */
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* 卡片摘要两行截断 */
+    .summary-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* 搜索词高亮样式 */
+    mark.search-highlight {
+      background-color: #FDE68A;
+      color: #451A03;
+      padding: 0 0.16em;
+      border-radius: 0.2rem;
+    }
+    html.dark mark.search-highlight {
+      background-color: rgba(245, 158, 11, 0.32);
+      color: #FEF3C7;
+    }
+
+    /* 卡片柔和书卷悬停阴影 */
+    .book-card {
+      transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .book-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px -14px rgba(92, 68, 42, 0.18);
+    }
+    html.dark .book-card:hover {
+      box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+    }
+
+    /* ===========================
+       详情弹窗 Markdown 专属排版样式
+       =========================== */
+    .md-prose {
+      color: #2B2621;
+      font-size: 1rem;
+      line-height: 1.85;
+      word-break: break-word;
+    }
+    html.dark .md-prose {
+      color: #E5DFD6;
+    }
+
+    .md-prose > *:first-child {
+      margin-top: 0;
+    }
+    .md-prose > *:last-child {
+      margin-bottom: 0;
+    }
+
+    .md-prose p {
+      margin-top: 0;
+      margin-bottom: 1.15em;
+    }
+
+    .md-prose h1 {
+      font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+      font-size: 1.625rem;
+      font-weight: 700;
+      line-height: 1.35;
+      margin-top: 1.75rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid #E7DDD0;
+      color: #1F1B17;
+    }
+    html.dark .md-prose h1 {
+      border-bottom-color: #34302B;
+      color: #F5F0E8;
+    }
+
+    .md-prose h2 {
+      font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+      font-size: 1.32rem;
+      font-weight: 700;
+      line-height: 1.4;
+      margin-top: 2rem;
+      margin-bottom: 0.85rem;
+      color: #24201C;
+    }
+    html.dark .md-prose h2 {
+      color: #F2ECE3;
+    }
+
+    .md-prose h3 {
+      font-size: 1.125rem;
+      font-weight: 600;
+      line-height: 1.45;
+      margin-top: 1.6rem;
+      margin-bottom: 0.65rem;
+      color: #322C26;
+    }
+    html.dark .md-prose h3 {
+      color: #EAE3D8;
+    }
+
+    .md-prose h4 {
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.5;
+      margin-top: 1.35rem;
+      margin-bottom: 0.5rem;
+      color: #78350F;
+    }
+    html.dark .md-prose h4 {
+      color: #FBBF24;
+    }
+
+    /* 金句 blockquote 独立高亮：左侧竖线 + 浅色底 */
+    .md-prose blockquote {
+      margin: 1.45rem 0;
+      padding: 1rem 1.25rem;
+      border-left: 4px solid #B45309;
+      background-color: #FBF3E4;
+      border-radius: 0 0.65rem 0.65rem 0;
+      color: #4A3724;
+      font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+      font-size: 1.02rem;
+      line-height: 1.8;
+    }
+    html.dark .md-prose blockquote {
+      border-left-color: #F59E0B;
+      background-color: rgba(245, 158, 11, 0.1);
+      color: #F2E2C9;
+    }
+    .md-prose blockquote p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* 列表独立样式 */
+    .md-prose ul,
+    .md-prose ol {
+      margin: 0.9rem 0 1.25rem;
+      padding-left: 1.5rem;
+    }
+    .md-prose ul {
+      list-style-type: disc;
+    }
+    .md-prose ol {
+      list-style-type: decimal;
+    }
+    .md-prose li {
+      margin-bottom: 0.5rem;
+      line-height: 1.8;
+    }
+    .md-prose li::marker {
+      color: #B45309;
+      font-weight: 600;
+    }
+    html.dark .md-prose li::marker {
+      color: #F59E0B;
+    }
+    .md-prose li > ul,
+    .md-prose li > ol {
+      margin-top: 0.4rem;
+      margin-bottom: 0.4rem;
+    }
+
+    /* 行内代码与代码块 */
+    .md-prose code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.875em;
+      background-color: #F2EBE0;
+      color: #8A3A0A;
+      padding: 0.14rem 0.4rem;
+      border-radius: 0.3rem;
+    }
+    html.dark .md-prose code {
+      background-color: #302C27;
+      color: #FCD34D;
+    }
+
+    .md-prose pre {
+      margin: 1.25rem 0;
+      padding: 1rem 1.15rem;
+      background-color: #F5EFE6;
+      border: 1px solid #E7DDD0;
+      border-radius: 0.65rem;
+      overflow-x: auto;
+      line-height: 1.65;
+    }
+    html.dark .md-prose pre {
+      background-color: #191816;
+      border-color: #34302B;
+    }
+    .md-prose pre code {
+      background-color: transparent;
+      color: #342D26;
+      padding: 0;
+      border-radius: 0;
+      font-size: 0.88rem;
+    }
+    html.dark .md-prose pre code {
+      color: #DFD8CE;
+    }
+
+    /* 表格独立样式 + 防溢出包裹 */
+    .md-prose .md-table-wrap {
+      margin: 1.35rem 0;
+      overflow-x: auto;
+      border: 1px solid #E7DDD0;
+      border-radius: 0.65rem;
+    }
+    html.dark .md-prose .md-table-wrap {
+      border-color: #34302B;
+    }
+    .md-prose table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      line-height: 1.65;
+      min-width: 440px;
+    }
+    .md-prose thead th {
+      background-color: #F4EDE2;
+      color: #2A241E;
+      font-weight: 600;
+      text-align: left;
+      padding: 0.7rem 0.9rem;
+      border-bottom: 1px solid #E2D6C5;
+    }
+    html.dark .md-prose thead th {
+      background-color: #2B2824;
+      color: #F0EAE0;
+      border-bottom-color: #3D3831;
+    }
+    .md-prose tbody td {
+      padding: 0.68rem 0.9rem;
+      border-bottom: 1px solid #EFE7DC;
+      vertical-align: top;
+    }
+    html.dark .md-prose tbody td {
+      border-bottom-color: #2F2B26;
+    }
+    .md-prose tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .md-prose tbody tr:nth-child(even) {
+      background-color: rgba(243, 237, 227, 0.35);
+    }
+    html.dark .md-prose tbody tr:nth-child(even) {
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+
+    .md-prose strong {
+      font-weight: 700;
+      color: #1F1B17;
+    }
+    html.dark .md-prose strong {
+      color: #FAF6F0;
+    }
+
+    .md-prose a {
+      color: #B45309;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    html.dark .md-prose a {
+      color: #F59E0B;
+    }
+
+    .md-prose hr {
+      border: 0;
+      border-top: 1px solid #E7DDD0;
+      margin: 1.75rem 0;
+    }
+    html.dark .md-prose hr {
+      border-top-color: #34302B;
+    }
+
+    /* 弹窗动效 */
+    @keyframes modalFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes modalSlideUp {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-backdrop-enter {
+      animation: modalFadeIn 0.16s ease-out forwards;
+    }
+    .modal-panel-enter {
+      animation: modalSlideUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-paper-bg text-ink-primary dark:bg-charcoal-bg dark:text-ink-darkPrimary transition-colors duration-200 selection:bg-amber-200 selection:text-amber-950 dark:selection:bg-amber-500/30 dark:selection:text-amber-100">
+
+  <!-- 顶部导航与筛选栏 -->
+  <header class="sticky top-0 z-30 border-b border-paper-border dark:border-charcoal-border bg-paper-bg/90 dark:bg-charcoal-bg/90 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-3.5 pb-3">
+      <!-- 第一行：品牌标题 + 搜索框 + 深浅模式切换 -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- 品牌标题：主标题「豆包拆书库」+ BookBreak 标识 -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="flex items-center justify-center w-9 h-9 rounded-xl bg-amberInk text-paper-card dark:bg-amber-500/20 dark:text-amber-400 shrink-0 shadow-sm" aria-hidden="true">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+          </span>
+          <div class="leading-tight min-w-0">
+            <div class="flex items-baseline gap-2 flex-wrap">
+              <h1 class="font-serif text-xl sm:text-2xl font-bold tracking-tight text-ink-primary dark:text-ink-darkPrimary truncate">
+                豆包拆书库
+              </h1>
+              <span class="text-xs font-medium tracking-wider uppercase px-2 py-0.5 rounded-full bg-paper-soft text-amberInk dark:bg-charcoal-soft dark:text-amber-400 border border-paper-border dark:border-charcoal-border">
+                BookBreak
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：搜索框（桌面端同行，移动端占满下一行）+ 深浅模式按钮 -->
+        <div class="flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:max-w-md sm:justify-end">
+          <div class="relative flex-1 sm:max-w-xs md:max-w-sm">
+            <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-ink-muted dark:text-ink-darkMuted" aria-hidden="true">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </span>
+            <input
+              id="searchInput"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="搜索书名、作者、标签或正文..."
+              aria-label="搜索拆书笔记"
+              class="w-full min-h-[44px] pl-9 pr-10 py-2 text-sm rounded-xl bg-paper-card dark:bg-charcoal-card border border-paper-border dark:border-charcoal-border text-ink-primary dark:text-ink-darkPrimary placeholder:text-ink-muted dark:placeholder:text-ink-darkMuted focus:outline-none focus:ring-2 focus:ring-amberInk/40 dark:focus:ring-amber-400/40 focus:border-amberInk dark:focus:border-amber-400 transition-colors"
+            />
+            <button
+              id="clearSearchBtn"
+              type="button"
+              aria-label="清空搜索内容"
+              class="hidden absolute inset-y-0 right-0 min-w-[44px] min-h-[44px] items-center justify-center text-ink-muted hover:text-ink-primary dark:text-ink-darkMuted dark:hover:text-ink-darkPrimary transition-colors"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <button
+            id="themeToggleBtn"
+            type="button"
+            aria-label="切换明暗模式"
+            title="切换明暗模式"
+            class="shrink-0 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl bg-paper-card dark:bg-charcoal-card border border-paper-border dark:border-charcoal-border text-ink-secondary dark:text-ink-darkSecondary hover:border-paper-hover dark:hover:border-charcoal-hover hover:text-amberInk dark:hover:text-amber-400 transition-colors"
+          >
+            <!-- 太阳图标（深色模式下显示，点击切回浅色） -->
+            <svg id="iconSun" class="hidden dark:block w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <!-- 月亮图标（浅色模式下显示，点击切换深色） -->
+            <svg id="iconMoon" class="block dark:hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二行：标签筛选栏（移动端横向滑动并隐藏滚动条，点击目标 ≥44px） -->
+      <nav aria-label="标签筛选" class="mt-3 -mx-4 px-4 sm:mx-0 sm:px-0">
+        <div id="tagBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+          <!-- 由 js/main.js 动态渲染 -->
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <!-- marked.min.js 加载失败时的顶部错误提示条 -->
+    <div
+      id="markedErrorBanner"
+      role="alert"
+      class="hidden mb-6 p-4 rounded-xl border border-red-300 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+    >
+      <div class="flex items-start gap-3">
+        <svg class="w-5 h-5 shrink-0 mt-0.5 text-red-600 dark:text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <div class="text-sm leading-relaxed">
+          <p class="font-semibold">Markdown 解析器加载失败</p>
+          <p class="mt-0.5 opacity-90">未能加载本地 <code class="font-mono px-1 py-0.5 rounded bg-red-100 dark:bg-red-900/50">js/marked.min.js</code>，笔记详情正文将无法正常渲染。请检查该文件是否存在且未损坏。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 统计条：共 N 篇 · 最近更新于 YYYY-MM-DD -->
+    <section id="statsSection" class="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <p id="statsText" class="text-sm text-ink-secondary dark:text-ink-darkSecondary">
+        共 0 篇 · 最近更新于 --
+      </p>
+      <div id="filterStatusWrap" class="hidden items-center gap-2 text-xs sm:text-sm">
+        <span id="filterMatchText" class="text-amberInk dark:text-amber-400 font-medium"></span>
+        <button
+          id="resetFilterBtn"
+          type="button"
+          class="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-lg border border-paper-border dark:border-charcoal-border bg-paper-card dark:bg-charcoal-card text-ink-secondary dark:text-ink-darkSecondary hover:text-amberInk dark:hover:text-amber-400 hover:border-amberInk/40 transition-colors"
+        >
+          清除筛选
+        </button>
+      </div>
+    </section>
+
+    <!-- 卡片流容器：桌面端双列网格，移动端单列 -->
+    <section
+      id="cardsContainer"
+      aria-label="拆书笔记列表"
+      class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"
+    >
+      <!-- 由 js/main.js 动态渲染 -->
+    </section>
+
+    <!-- 空状态 / 数据错误状态 / 无搜索结果状态容器 -->
+    <section id="stateContainer" class="hidden"></section>
+  </main>
+
+  <!-- 页脚：版权与更新提示 -->
+  <footer class="mt-auto border-t border-paper-border dark:border-charcoal-border bg-paper-soft/45 dark:bg-charcoal-card/50">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-ink-muted dark:text-ink-darkMuted">
+      <p>© <span id="footerYear">2026</span> 豆包拆书库 · BookBreak · 纯静态零构建拆书笔记库</p>
+      <p id="footerUpdateHint">本地更新 <code class="font-mono">data/books.js</code> 并推送至 main 分支即可自动更新</p>
+    </div>
+  </footer>
+
+  <!-- 详情阅读弹窗 -->
+  <div
+    id="detailModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalBookTitle"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center md:p-6"
+  >
+    <!-- 遮罩层 -->
+    <div
+      id="modalBackdrop"
+      class="fixed inset-0 bg-stone-950/55 dark:bg-black/75 backdrop-blur-[2px] modal-backdrop-enter"
+    ></div>
+
+    <!-- 弹窗主体：移动端全屏，桌面端 max-w-[720px] 居中 -->
+    <div
+      id="modalPanel"
+      class="relative z-10 flex flex-col w-full h-full md:h-auto md:max-h-[88vh] md:max-w-[720px] bg-paper-card dark:bg-charcoal-card md:rounded-2xl md:border border-paper-border dark:border-charcoal-border shadow-2xl overflow-hidden modal-panel-enter"
+    >
+      <!-- 顶部阅读进度条 -->
+      <div class="w-full h-1 bg-paper-soft dark:bg-charcoal-soft shrink-0 overflow-hidden" aria-hidden="true">
+        <div id="readProgressBar" class="h-full w-0 bg-amberInk dark:bg-amber-400 transition-[width] duration-75 ease-out"></div>
+      </div>
+
+      <!-- 弹窗顶部固定操作栏 -->
+      <div class="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-6 py-2.5 border-b border-paper-border dark:border-charcoal-border bg-paper-card/95 dark:bg-charcoal-card/95">
+        <span id="modalHeaderTitle" class="text-xs sm:text-sm font-medium text-ink-muted dark:text-ink-darkMuted truncate pr-2">
+          拆书详情
+        </span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- 复制分享链接 (#id) 按钮 -->
+          <button
+            id="copyLinkBtn"
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs sm:text-sm font-medium text-ink-secondary dark:text-ink-darkSecondary hover:bg-paper-soft dark:hover:bg-charcoal-soft hover:text-amberInk dark:hover:text-amber-400 transition-colors"
+            title="复制本文直达链接"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+            <span id="copyLinkText">复制链接</span>
+          </button>
+
+          <!-- 关闭按钮 -->
+          <button
+            id="closeModalBtn"
+            type="button"
+            aria-label="关闭详情弹窗"
+            title="关闭 (Esc)"
+            class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-ink-secondary dark:text-ink-darkSecondary hover:bg-paper-soft dark:hover:bg-charcoal-soft hover:text-ink-primary dark:hover:text-ink-darkPrimary transition-colors"
+          >
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 弹窗可滚动内容区域 -->
+      <div id="modalScrollBody" class="relative flex-1 overflow-y-auto px-5 sm:px-8 py-6 sm:py-8 scroll-smooth">
+        <!-- 文章元信息头部 -->
+        <header class="pb-5 mb-6 border-b border-paper-border dark:border-charcoal-border">
+          <h2 id="modalBookTitle" class="font-serif text-2xl sm:text-3xl font-bold leading-snug text-ink-primary dark:text-ink-darkPrimary"></h2>
+          <div id="modalMetaRow" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink-secondary dark:text-ink-darkSecondary"></div>
+          <div id="modalTagsRow" class="mt-3.5 flex flex-wrap items-center gap-2"></div>
+        </header>
+
+        <!-- Markdown 渲染容器 -->
+        <article id="modalContent" class="md-prose"></article>
+
+        <!-- 底部收尾提示 -->
+        <div class="mt-10 pt-5 border-t border-paper-border dark:border-charcoal-border flex items-center justify-between text-xs text-ink-muted dark:text-ink-darkMuted">
+          <span>—— 本篇拆书笔记完 ——</span>
+          <span id="modalBottomStats"></span>
+        </div>
+      </div>
+
+      <!-- 弹窗内「回到顶部」悬浮按钮 -->
+      <button
+        id="backToTopBtn"
+        type="button"
+        aria-label="回到弹窗顶部"
+        title="回到顶部"
+        class="hidden absolute bottom-5 right-5 z-20 inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-3 gap-1 rounded-full bg-amberInk text-paper-card dark:bg-amber-500 dark:text-stone-950 shadow-lg hover:bg-amberInk-hover dark:hover:bg-amber-400 transition-all"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+        <span class="text-xs font-medium pr-0.5">顶部</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 严格按序加载脚本：data/books.js → js/marked.min.js → js/main.js -->
+  <script src="./data/books.js"></script>
+  <script src="./js/marked.min.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>
