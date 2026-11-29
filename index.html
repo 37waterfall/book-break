@@ -470,11 +470,13 @@
         </div>
       </div>
 
-      <!-- 第二行：标签筛选栏（移动端横向滑动并隐藏滚动条，点击目标 ≥44px） -->
-      <nav aria-label="标签筛选" class="mt-3 -mx-4 px-4 sm:mx-0 sm:px-0">
-        <div id="tagBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+      <!-- 第二行：标签筛选栏（桌面端自动换行完整展示；移动端横向滑动隐藏滚动条 + 右侧渐隐提示，点击目标 ≥44px） -->
+      <nav aria-label="标签筛选" class="relative mt-3 -mx-4 px-4 sm:mx-0 sm:px-0">
+        <div id="tagBar" class="flex flex-nowrap sm:flex-wrap items-center gap-2 overflow-x-auto sm:overflow-visible no-scrollbar py-0.5 pr-6 sm:pr-0">
           <!-- 由 js/main.js 动态渲染 -->
         </div>
+        <!-- 移动端右侧渐隐提示（桌面端隐藏） -->
+        <div class="pointer-events-none sm:hidden absolute top-0 right-0 bottom-0 w-8 bg-gradient-to-l from-paper-bg dark:from-charcoal-bg to-transparent" aria-hidden="true"></div>
       </nav>
     </div>
   </header>
@@ -525,6 +527,17 @@
     >
       <!-- 由 js/main.js 动态渲染 -->
     </section>
+
+    <!-- 分页按需加载按钮（笔记数量较多时分批渲染，避免 DOM 过多卡顿） -->
+    <div id="loadMoreWrap" class="hidden mt-8 text-center">
+      <button
+        id="loadMoreBtn"
+        type="button"
+        class="inline-flex items-center justify-center min-h-[44px] px-6 py-2.5 rounded-xl text-sm font-medium bg-paper-card dark:bg-charcoal-card border border-paper-border dark:border-charcoal-border text-ink-secondary dark:text-ink-darkSecondary hover:border-amberInk/50 hover:text-amberInk dark:hover:border-amber-400/50 dark:hover:text-amber-400 transition-colors shadow-sm"
+      >
+        加载更多
+      </button>
+    </div>
 
     <!-- 空状态 / 数据错误状态 / 无搜索结果状态容器 -->
     <section id="stateContainer" class="hidden"></section>

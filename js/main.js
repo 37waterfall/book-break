@@ -6,6 +6,8 @@
   var THEME_STORAGE_KEY = 'bookbreak_theme';
   var WORDS_PER_MINUTE = 400;
   var SEARCH_DEBOUNCE_MS = 200;
+  var PAGE_SIZE = 24;
+  var DESKTOP_TAG_LIMIT = 16;
 
   // 应用状态
   var state = {
@@ -14,6 +16,8 @@
     hasMarked: false,
     searchQuery: '',
     activeTag: null,
+    tagsExpanded: false,
+    visibleCount: PAGE_SIZE,
     activeBookId: null,
     savedScrollY: 0,
     lastTriggerEl: null,
@@ -34,6 +38,8 @@
     filterMatchText: document.getElementById('filterMatchText'),
     resetFilterBtn: document.getElementById('resetFilterBtn'),
     cardsContainer: document.getElementById('cardsContainer'),
+    loadMoreWrap: document.getElementById('loadMoreWrap'),
+    loadMoreBtn: document.getElementById('loadMoreBtn'),
     stateContainer: document.getElementById('stateContainer'),
     footerYear: document.getElementById('footerYear'),
     // 弹窗相关
@@ -473,11 +479,14 @@
       return;
     }
 
+    var shouldCollapseDesktop = !state.tagsExpanded && tags.length > DESKTOP_TAG_LIMIT;
     var html = tags
-      .map(function (tag) {
+      .map(function (tag, idx) {
         var isActive = state.activeTag === tag;
+        var hideOnDesktop = shouldCollapseDesktop && idx >= DESKTOP_TAG_LIMIT && !isActive;
+        var visibilityClass = hideOnDesktop ? 'inline-flex sm:hidden' : 'inline-flex';
         var baseClass =
-          'shrink-0 inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full text-sm font-medium border transition-colors cursor-pointer select-none';
+          'shrink-0 ' + visibilityClass + ' items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3.5 py-1.5 rounded-full text-sm font-medium border transition-colors cursor-pointer select-none';
         var stateClass = isActive
           ? 'bg-amberInk text-paper-card border-amberInk dark:bg-amber-500 dark:text-stone-950 dark:border-amber-500 shadow-sm'
           : 'bg-paper-card text-ink-secondary border-paper-border hover:border-paper-hover hover:text-amberInk dark:bg-charcoal-card dark:text-ink-darkSecondary dark:border-charcoal-border dark:hover:border-charcoal-hover dark:hover:text-amber-400';
@@ -491,12 +500,24 @@
       })
       .join('');
 
+    if (tags.length > DESKTOP_TAG_LIMIT) {
+      var hiddenCount = tags.length - DESKTOP_TAG_LIMIT;
+      var toggleLabel = state.tagsExpanded ? '收起标签' : '展开全部 (+' + hiddenCount + ')';
+      html +=
+        '<button type="button" data-tag-toggle="true" aria-expanded="' + String(state.tagsExpanded) + '" class="hidden sm:inline-flex shrink-0 items-center gap-1 min-h-[34px] px-3 py-1 rounded-full text-xs font-medium text-amberInk dark:text-amber-400 bg-paper-soft/80 dark:bg-charcoal-soft border border-dashed border-amberInk/40 dark:border-amber-400/40 hover:bg-paper-soft dark:hover:bg-charcoal-hover transition-colors cursor-pointer">' +
+          toggleLabel +
+        '</button>';
+    }
+
     dom.tagBar.innerHTML = html;
   }
 
   function renderStateBlock(type) {
     dom.cardsContainer.innerHTML = '';
     dom.cardsContainer.classList.add('hidden');
+    if (dom.loadMoreWrap) {
+      dom.loadMoreWrap.classList.add('hidden');
+    }
     dom.stateContainer.classList.remove('hidden');
 
     if (type === 'error') {
@@ -566,7 +587,8 @@
     dom.cardsContainer.classList.remove('hidden');
 
     var q = state.searchQuery;
-    var cardsHtml = filtered
+    var visibleBooks = filtered.slice(0, state.visibleCount);
+    var cardsHtml = visibleBooks
       .map(function (book) {
         var tagsHtml = book.tags
           .map(function (tag) {
@@ -617,11 +639,23 @@
       .join('');
 
     dom.cardsContainer.innerHTML = cardsHtml;
+
+    // 分页按需加载控制（超过 PAGE_SIZE 时分批渲染，保持列表流畅）
+    if (dom.loadMoreWrap && dom.loadMoreBtn) {
+      var remaining = filtered.length - visibleBooks.length;
+      if (remaining > 0) {
+        dom.loadMoreWrap.classList.remove('hidden');
+        dom.loadMoreBtn.textContent = '加载更多（剩余 ' + remaining + ' 篇）';
+      } else {
+        dom.loadMoreWrap.classList.add('hidden');
+      }
+    }
   }
 
   function resetAllFilters() {
     state.searchQuery = '';
     state.activeTag = null;
+    state.visibleCount = PAGE_SIZE;
     if (dom.searchInput) {
       dom.searchInput.value = '';
     }
@@ -848,6 +882,7 @@
       }
       state.debounceTimer = setTimeout(function () {
         state.searchQuery = dom.searchInput.value;
+        state.visibleCount = PAGE_SIZE;
         renderCards();
       }, SEARCH_DEBOUNCE_MS);
     });
@@ -859,6 +894,7 @@
       }
       dom.searchInput.value = '';
       state.searchQuery = '';
+      state.visibleCount = PAGE_SIZE;
       updateClearSearchVisibility();
       renderCards();
       dom.searchInput.focus();
@@ -867,12 +903,27 @@
     // 重置全部筛选按钮
     dom.resetFilterBtn.addEventListener('click', resetAllFilters);
 
-    // 标签栏事件委托：单选切换，再次点击取消
+    // 加载更多按钮（分页追加渲染）
+    if (dom.loadMoreBtn) {
+      dom.loadMoreBtn.addEventListener('click', function () {
+        state.visibleCount += PAGE_SIZE;
+        renderCards();
+      });
+    }
+
+    // 标签栏事件委托：单选切换，再次点击取消；桌面端支持展开/收起超多标签
     dom.tagBar.addEventListener('click', function (e) {
+      var toggleBtn = e.target.closest('button[data-tag-toggle]');
+      if (toggleBtn) {
+        state.tagsExpanded = !state.tagsExpanded;
+        renderTagBar();
+        return;
+      }
       var btn = e.target.closest('button[data-tag]');
       if (!btn) return;
       var clickedTag = btn.getAttribute('data-tag');
       state.activeTag = state.activeTag === clickedTag ? null : clickedTag;
+      state.visibleCount = PAGE_SIZE;
       renderTagBar();
       renderCards();
     });
