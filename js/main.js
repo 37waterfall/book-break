@@ -759,7 +759,11 @@
 
     dom.modalTagsRow.innerHTML = book.tags
       .map(function (tag) {
-        return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs bg-paper-soft text-ink-secondary border border-paper-border dark:bg-charcoal-soft dark:text-ink-darkSecondary dark:border-charcoal-border">' + escapeHtml(tag) + '</span>';
+        return (
+          '<button type="button" data-modal-tag="' + escapeHtml(tag) + '" title="点击查看「' + escapeHtml(tag) + '」标签下的全部拆书" class="inline-flex items-center min-h-[44px] sm:min-h-[32px] px-3 sm:px-2.5 py-1 sm:py-0.5 rounded-md text-xs bg-paper-soft text-ink-secondary border border-paper-border hover:border-amberInk/60 hover:text-amberInk dark:bg-charcoal-soft dark:text-ink-darkSecondary dark:border-charcoal-border dark:hover:border-amber-400/60 dark:hover:text-amber-400 transition-colors cursor-pointer">' +
+            '#' + escapeHtml(tag) +
+          '</button>'
+        );
       })
       .join('');
 
@@ -955,6 +959,29 @@
         e.preventDefault();
         closeModal(true);
       }
+    });
+
+    // 弹窗内点击标签：关闭弹窗并跳转筛选该标签下的全部拆书
+    dom.modalTagsRow.addEventListener('click', function (e) {
+      var tagBtn = e.target.closest('button[data-modal-tag]');
+      if (!tagBtn) return;
+      var targetTag = tagBtn.getAttribute('data-modal-tag');
+      if (!targetTag) return;
+
+      closeModal(true);
+      if (state.debounceTimer) {
+        clearTimeout(state.debounceTimer);
+      }
+      state.searchQuery = '';
+      if (dom.searchInput) {
+        dom.searchInput.value = '';
+      }
+      updateClearSearchVisibility();
+      state.activeTag = targetTag;
+      state.visibleCount = PAGE_SIZE;
+      renderTagBar();
+      renderCards();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
     // 弹窗内复制分享链接
